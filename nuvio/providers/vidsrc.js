@@ -1,34 +1,56 @@
 // VidSrc provider for Nuvio
-// Source: https://vidsrc.sh
-// TMDB ID based, movie + tv, no key required
+// Source  : https://vidsrc.sh
+// Types   : movie, tv
+// TMDB + IMDB ID based, no key required
 
+var UA   = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 var BASE = "https://vidsrc.sh";
 
-var run = function(media) {
-  var tmdbId = media.tmdbId || (media.ids && media.ids.tmdb);
-  if (!tmdbId) return Promise.resolve([]);
+function buildUrl(mediaType, id, isImdb, season, episode) {
+  // vidsrc.sh supports both TMDB and IMDB
+  if (mediaType === "movie") {
+    return isImdb
+      ? BASE + "/embed/movie?imdb=" + id
+      : BASE + "/embed/movie/" + id;
+  }
+  return isImdb
+    ? BASE + "/embed/tv?imdb=" + id + "&season=" + (season || 1) + "&episode=" + (episode || 1)
+    : BASE + "/embed/tv/" + id + "/" + (season || 1) + "/" + (episode || 1);
+}
 
-  var type    = (media.type === "tv" || media.type === "series") ? "tv" : "movie";
-  var season  = type === "tv" ? ((media.season && media.season.number) || media.seasonNumber || 1) : null;
-  var episode = type === "tv" ? ((media.episode && media.episode.number) || media.episodeNumber || 1) : null;
+function getStreams(id, mediaType, season, episode) {
+  var isImdb = /^tt\d+$/.test(String(id));
+  var tmdbId = "";
 
-  var url = type === "movie"
-    ? BASE + "/embed/movie/" + tmdbId
-    : BASE + "/embed/tv/" + tmdbId + "/" + season + "/" + episode;
+  if (!isImdb) {
+    if (/^\d+$/.test(String(id))) {
+      tmdbId = String(id);
+    } else if (/^tmdb:/i.test(String(id))) {
+      var parts = String(id).split(":");
+      tmdbId = parts[parts.length - 1];
+    }
+  }
+
+  var resolvedId = isImdb ? String(id) : tmdbId;
+  if (!resolvedId) return Promise.resolve([]);
+
+  var url = buildUrl(mediaType, resolvedId, isImdb, season, episode);
 
   return Promise.resolve([{
-    url:     url,
-    quality: "auto",
-    headers: { Referer: BASE + "/" },
     name:    "VidSrc",
     title:   "Çoklu Kaynak · Auto",
-    behaviorHints: {
-      notWebReady: false,
-      bingeGroup: "local-plugin-vidsrc|" + type + " " + tmdbId
-    }
+    url:     url,
+    quality: "auto",
+    headers: {
+      "User-Agent": UA,
+      "Referer":    BASE + "/"
+    },
+    subtitles: []
   }]);
-};
+}
 
-var plugin = { id: "vidsrc", name: "VidSrc", version: "1.0.1", scrape: run };
-if (typeof module !== "undefined" && module.exports) module.exports = plugin;
-else if (typeof self !== "undefined") self.__nuvioPlugin = plugin;
+module.exports = { getStreams };
+var __types = ["movie", "tv"];
+var __scope = "tr";
+var __preferImdb = true;
+var __extSub = false;
