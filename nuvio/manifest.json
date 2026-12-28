@@ -1,31 +1,48 @@
 {
   "name": "StreameX",
-  "version": "1.0.0",
-  "description": "StreameX Turkish and international streaming providers for Nuvio, running on-device.",
+  "version": "1.1.0",
+  "description": "StreameX — Turkish and international streaming providers for Nuvio.",
   "author": "streamex",
   "scrapers": [
+    {
+      "id": "twoembed",
+      "name": "2Embed",
+      "description": "Film ve dizi arşivi. Açık JSON API, TMDB tabanlı, Türkçe altyazı destekli.",
+      "version": "1.0.0",
+      "author": "streamex",
+      "supportedTypes": ["movie", "tv"],
+      "filename": "providers/twoembed.js",
+      "enabled": true,
+      "formats": ["m3u8", "mp4"],
+      "logo": "https://www.2embed.cc/favicon.ico",
+      "contentLanguage": ["tr", "en"]
+    },
+    {
+      "id": "vidsrc",
+      "name": "VidSrc",
+      "description": "Film ve dizi arşivi. TMDB tabanlı, çoklu kaynak, Türkçe altyazı destekli.",
+      "version": "1.0.0",
+      "author": "streamex",
+      "supportedTypes": ["movie", "tv"],
+      "filename": "providers/vidsrc.js",
+      "enabled": true,
+      "formats": ["m3u8", "mp4"],
+      "logo": "https://vidsrc.sh/favicon.ico",
+      "contentLanguage": ["tr", "en"]
+    },
     {
       "id": "vidstuck",
       "name": "VidStuck",
       "description": "Film, dizi ve anime arşivi. TMDB tabanlı, Türkçe altyazı destekli.",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "streamex",
-      "supportedTypes": [
-        "movie",
-        "tv"
-      ],
+      "supportedTypes": ["movie", "tv"],
       "filename": "providers/vidstuck.js",
       "enabled": true,
-      "formats": [
-        "m3u8",
-        "mp4"
-      ],
+      "formats": ["m3u8", "mp4"],
       "logo": "https://vidstuck.cc/favicon.ico",
-      "contentLanguage": [
-        "tr",
-        "en"
-      ]
+      "contentLanguage": ["tr", "en"]
     }
   ],
-  "logo": "https://vidstuck.cc/favicon.ico"
+  "logo": "https://raw.githubusercontent.com/innfaz04-sketch/nuvio-providers/master/nuvio/assets/logo.png"
 }
