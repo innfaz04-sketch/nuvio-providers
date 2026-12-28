@@ -1,115 +1,198 @@
 /**
  * VidStuck Provider for Nuvio
- * Supports: Movies, TV Shows
- * Source: https://vidstuck.cc
- * API: TMDB ID based embed player
+ *
+ * Source  : https://vidstuck.cc
+ * API     : TMDB ID based embed player (no API key required)
+ * Types   : movie, tv
+ * Formats : m3u8, mp4
+ *
+ * URL patterns:
+ *   Movie : https://vidstuck.cc/embed/movie/{tmdbId}
+ *   TV    : https://vidstuck.cc/embed/tv/{tmdbId}/{season}/{episode}
  */
 
-const BASE_URL = "https://vidstuck.cc";
+(function () {
+  "use strict";
 
-/**
- * Build the embed URL for a given content.
- * @param {string} type   - "movie" or "tv"
- * @param {string} tmdbId - TMDB content ID
- * @param {number} season - Season number (TV only)
- * @param {number} episode - Episode number (TV only)
- * @returns {string} Full embed URL
- */
-function buildEmbedUrl(type, tmdbId, season, episode) {
-  const params = new URLSearchParams({
+  var BASE = "https://vidstuck.cc";
+
+  var DEFAULT_PARAMS = {
     subtitle: "turkish",
     branding: "StreameX",
     nextEpisode: "true",
     episodeSelector: "true",
     autoplayNextEpisode: "true",
     overlay: "true",
-  });
+  };
 
-  if (type === "movie") {
-    return `${BASE_URL}/embed/movie/${tmdbId}?${params.toString()}`;
+  function buildParams(extra) {
+    var params = Object.assign({}, DEFAULT_PARAMS, extra || {});
+    return Object.keys(params)
+      .map(function (k) {
+        return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]);
+      })
+      .join("&");
   }
 
-  return `${BASE_URL}/embed/tv/${tmdbId}/${season}/${episode}?${params.toString()}`;
-}
+  function buildUrl(type, tmdbId, season, episode) {
+    var path =
+      type === "movie"
+        ? "/embed/movie/" + tmdbId
+        : "/embed/tv/" + tmdbId + "/" + (season || 1) + "/" + (episode || 1);
 
-/**
- * Main scraper entry point called by Nuvio.
- * @param {object} media  - Media object from Nuvio
- * @param {object} ctx    - Nuvio context (fetch, etc.)
- * @returns {object|null} Stream result or null
- */
-async function scrape(media, ctx) {
-  try {
-    const tmdbId = media.tmdbId || media.ids?.tmdb;
+    return BASE + path + "?" + buildParams();
+  }
 
-    if (!tmdbId) {
-      console.warn("[VidStuck] No TMDB ID found for:", media.title);
-      return null;
-    }
-
-    let embedUrl;
-
-    if (media.type === "movie") {
-      embedUrl = buildEmbedUrl("movie", tmdbId);
-    } else if (media.type === "tv") {
-      const season = media.season?.number ?? media.episode?.seasonNumber ?? 1;
-      const episode = media.episode?.number ?? 1;
-      embedUrl = buildEmbedUrl("tv", tmdbId, season, episode);
-    } else {
-      return null;
-    }
-
-    return {
-      embeds: [
-        {
-          embedId: "vidstuck",
-          url: embedUrl,
+  /**
+   * Extract the real stream URL from the VidStuck embed page.
+   * VidStuck loads the stream dynamically, so we fetch the page,
+   * look for the HLS/MP4 source in the page scripts, and return it.
+   *
+   * @param {object} ctx  Nuvio scraper context
+   * @param {string} url  The embed URL
+   */
+  function extractStream(ctx, url) {
+    return ctx
+      .fetch(url, {
+        headers: {
+          Referer: BASE + "/",
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
         },
-      ],
-    };
-  } catch (err) {
-    console.error("[VidStuck] Scrape error:", err);
-    return null;
-  }
-}
+      })
+      .then(function (res) {
+        return res.text();
+      })
+      .then(function (html) {
+        // Look for m3u8 or mp4 URLs in the page source
+        var m3u8Match = html.match(/["'](https?:\/\/[^"']+\.m3u8[^"']*)['"]/);
+        var mp4Match = html.match(/["'](https?:\/\/[^"']+\.mp4[^"']*)['"]/);
 
-/**
- * Embed handler — extracts the stream from the embed page.
- * VidStuck is an iframe-based player, so we return it as an iframe embed.
- * @param {object} ctx - Nuvio embed context
- * @returns {object} Stream sources
- */
-async function extractEmbed(ctx) {
-  try {
-    const { url } = ctx;
+        if (m3u8Match) {
+          return [
+            {
+              url: m3u8Match[1],
+              quality: "auto",
+              type: "m3u8",
+              headers: {
+                Referer: BASE + "/",
+                Origin: BASE,
+              },
+            },
+          ];
+        }
 
-    // VidStuck is a self-contained iframe player.
-    // Return it as a direct embed source for Nuvio to render.
-    return {
-      stream: [
-        {
-          id: "vidstuck-primary",
-          type: "iframe",
-          url: url,
-          flags: [],
-          captions: [],
-          headers: {
-            Referer: BASE_URL,
-            Origin: BASE_URL,
+        if (mp4Match) {
+          return [
+            {
+              url: mp4Match[1],
+              quality: "auto",
+              type: "mp4",
+              headers: {
+                Referer: BASE + "/",
+                Origin: BASE,
+              },
+            },
+          ];
+        }
+
+        // Fallback: return the embed URL itself for Nuvio's WebView player
+        return [
+          {
+            url: url,
+            quality: "auto",
+            type: "iframe",
+            headers: {
+              Referer: BASE + "/",
+            },
           },
-        },
-      ],
-    };
-  } catch (err) {
-    console.error("[VidStuck] Extract error:", err);
-    return null;
+        ];
+      })
+      .catch(function () {
+        return [];
+      });
   }
-}
 
-export default {
-  id: "vidstuck",
-  name: "VidStuck",
-  rank: 150,
-  scrape,
-  extractEmbed,
-};
+  /**
+   * Main scraper function called by Nuvio for each media item.
+   *
+   * @param {object} media  Media object: { type, tmdbId, title, season, episode }
+   * @param {object} ctx    Nuvio context: { fetch, ... }
+   * @returns {Promise<Array>} Array of stream objects
+   */
+  function scrape(media, ctx) {
+    try {
+      var tmdbId = media.tmdbId || (media.ids && media.ids.tmdb);
+
+      if (!tmdbId) {
+        return Promise.resolve([]);
+      }
+
+      var type = media.type === "tv" || media.type === "series" ? "tv" : "movie";
+      var season = null;
+      var episode = null;
+
+      if (type === "tv") {
+        season =
+          (media.season && media.season.number) ||
+          media.seasonNumber ||
+          (media.episode && media.episode.seasonNumber) ||
+          1;
+        episode =
+          (media.episode && media.episode.number) ||
+          media.episodeNumber ||
+          1;
+      }
+
+      var embedUrl = buildUrl(type, tmdbId, season, episode);
+
+      return extractStream(ctx, embedUrl).then(function (streams) {
+        return streams.map(function (stream) {
+          var label =
+            type === "tv"
+              ? "VidStuck · S" +
+                String(season).padStart(2, "0") +
+                "E" +
+                String(episode).padStart(2, "0")
+              : "VidStuck";
+
+          return {
+            name: label,
+            title: "Türkçe Altyazı · " + (stream.quality || "Auto"),
+            url: stream.url,
+            type: stream.type || "m3u8",
+            headers: stream.headers || {},
+            behaviorHints: {
+              notWebReady: false,
+              bingeGroup:
+                "local-plugin-vidstuck|" +
+                type +
+                " " +
+                tmdbId +
+                (type === "tv" ? " " + stream.quality : ""),
+            },
+          };
+        });
+      });
+    } catch (err) {
+      return Promise.resolve([]);
+    }
+  }
+
+  // Nuvio plugin export format
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = {
+      id: "vidstuck",
+      name: "VidStuck",
+      version: "1.0.0",
+      scrape: scrape,
+    };
+  } else if (typeof self !== "undefined") {
+    self.__nuvioPlugin = {
+      id: "vidstuck",
+      name: "VidStuck",
+      version: "1.0.0",
+      scrape: scrape,
+    };
+  }
+})();
