@@ -1,0 +1,31 @@
+{
+  "name": "StreameX",
+  "version": "1.0.0",
+  "description": "StreameX Turkish and international streaming providers for Nuvio, running on-device.",
+  "author": "streamex",
+  "scrapers": [
+    {
+      "id": "vidstuck",
+      "name": "VidStuck",
+      "description": "Film, dizi ve anime arşivi. TMDB tabanlı, Türkçe altyazı destekli.",
+      "version": "1.0.0",
+      "author": "streamex",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/vidstuck.js",
+      "enabled": true,
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "logo": "https://vidstuck.cc/favicon.ico",
+      "contentLanguage": [
+        "tr",
+        "en"
+      ]
+    }
+  ],
+  "logo": "https://vidstuck.cc/favicon.ico"
+}
